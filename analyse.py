@@ -90,7 +90,7 @@ def room_type_prices(frame, report_dir):
     groups = [clipped.loc[clipped["room_type"] == room, "price"] for room in order]
 
     fig, ax = plt.subplots(figsize=(9, 5))
-    ax.boxplot(groups, tick_labels=order, showfliers=False)
+    ax.boxplot(groups, labels=order, showfliers=False)
     ax.set_title("Nightly price by room type")
     ax.set_xlabel("Room type")
     ax.set_ylabel("Nightly price (USD)")
