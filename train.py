@@ -63,12 +63,25 @@ def build_model(feature_set="engineered", algorithm="boosting", target="log",
             **parameters,
         )
     elif algorithm == "boosting":
-        # Categories are kept nominal. Unknown categories encode as missing (-1).
         preprocessor = ColumnTransformer([
-            ("categorical", OrdinalEncoder(handle_unknown="use_encoded_value",
-                                           unknown_value=-1, max_categories=200), categories),
-            ("numeric", "passthrough", numeric_columns),
-        ], sparse_threshold=0)
+                (
+                    "categorical",
+                    OrdinalEncoder(
+                        handle_unknown="use_encoded_value",
+                        unknown_value=-1,
+                        max_categories=200,
+                    ),
+                    categories,
+                ),
+                (
+                    "numeric",
+                    SimpleImputer(
+                        strategy="median",
+                        keep_empty_features=False,
+                    ),
+                    numeric_columns,
+                ),
+            ], sparse_threshold=0)
         settings = dict(max_iter=350, learning_rate=0.06, max_leaf_nodes=31,
                         min_samples_leaf=25, l2_regularization=5.0,
                         early_stopping=False, categorical_features=list(range(len(categories))),
