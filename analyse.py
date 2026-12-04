@@ -90,7 +90,7 @@ def room_type_prices(frame, report_dir):
     groups = [clipped.loc[clipped["room_type"] == room, "price"] for room in order]
 
     fig, ax = plt.subplots(figsize=(9, 5))
-    ax.boxplot(groups, labels=order, showfliers=False)
+    ax.boxplot(groups, label=groups, showfliers=False)
     ax.set_title("Nightly price by room type")
     ax.set_xlabel("Room type")
     ax.set_ylabel("Nightly price (USD)")
@@ -147,8 +147,11 @@ def predicted_vs_actual(holdout, report_dir):
 
     fig, ax = plt.subplots(figsize=(6, 6))
     ax.scatter(actual, predicted, s=12, alpha=0.35)
-    limit = max(actual.max(), predicted.max())
-    ax.plot([0, limit], [0, limit], linestyle="--", linewidth=1.5)
+    min_limit = min(actual.min(), predicted.min())
+    max_limit = max(actual.max(), predicted.max())
+    ax.plot([min_limit, max_limit], [min_limit, max_limit], linestyle="--", linewidth=1.5)
+    ax.set_xscale("symlog")
+    ax.set_yscale("symlog")
     ax.set_title("Predicted vs actual nightly price")
     ax.set_xlabel("Actual nightly price (USD)")
     ax.set_ylabel("Predicted nightly price (USD)")
