@@ -20,6 +20,10 @@ DEFAULT_DATA = ROOT / "data/processed/clean_New_York_listings.csv"
 DEFAULT_REPORTS = ROOT / "reports"
 DEFAULT_HOLDOUT = DEFAULT_REPORTS / "holdout_predictions.csv"
 
+plt.rcParams.update({
+    "axes.spines.top": False,
+    "axes.spines.right": False
+})
 
 def save_figure(fig, path):
     """Save and close a Matplotlib figure."""
@@ -36,9 +40,9 @@ def price_distribution(frame, report_dir):
     values = frame.loc[frame["price"] <= upper, "price"]
 
     fig, ax = plt.subplots(figsize=(8, 5))
-    ax.hist(values, bins=50)
     ax.axvline(values.median(), linestyle="--", linewidth=1.5,
-               label=f"Median: ${values.median():,.0f}")
+                   label=f"Median: ${values.median():,.0f}", color="black")
+    ax.hist(values, bins=50, color="cadetblue")
     ax.set_title("NYC Airbnb nightly-price distribution")
     ax.set_xlabel("Nightly price (USD)")
     ax.set_ylabel("Listings")
@@ -51,30 +55,66 @@ def price_distribution(frame, report_dir):
     )
     save_figure(fig, report_dir / "price_distribution.png")
 
-
 def borough_prices(frame, report_dir):
-    """Compare median nightly prices across boroughs."""
-    summary = (
-        frame.groupby("neighbourhood_group_cleansed")["price"]
-        .agg(["median", "count"])
-        .sort_values("median")
+    """Plot borough price distributions within the 99th percentile."""
+    upper = frame["price"].quantile(0.99)
+    grouped = (
+        frame.loc[frame["price"].between(0, upper)]
+        .groupby("neighbourhood_group_cleansed")["price"]
     )
+    order = grouped.median().sort_values().index
+    prices = [grouped.get_group(borough) for borough in order]
+
+    medians = grouped.median().reindex(order)
+    cmap = plt.get_cmap("Blues")
+    norm = plt.Normalize(medians.min(), medians.max())
 
     fig, ax = plt.subplots(figsize=(8, 5))
-    bars = ax.barh(summary.index, summary["median"])
-    ax.set_title("Median nightly price by borough")
-    ax.set_xlabel("Median nightly price (USD)")
-    ax.set_ylabel("Borough")
-    for bar, count in zip(bars, summary["count"]):
-        ax.text(
-            bar.get_width(),
-            bar.get_y() + bar.get_height() / 2,
-            f"  n={count:,}",
-            va="center",
-            fontsize=9,
-        )
-    save_figure(fig, report_dir / "median_price_by_borough.png")
+    violins = ax.violinplot(
+        prices,
+        showmedians=False,
+        showextrema=False,
+        widths=0.8,
+    )
 
+    for body, median in zip(violins["bodies"], medians):
+        plt.setp(body, facecolor=cmap(norm(median)), alpha=0.85)
+
+    plt.setp(violins["bodies"], edgecolor="steelblue", linewidth=1)
+
+    quartiles = grouped.quantile([0.25, 0.5, 0.75]).unstack().reindex(order)
+    x = range(1, len(order) + 1)
+
+    ax.vlines(
+        x, quartiles[0.25], quartiles[0.75],
+        color="black", linewidth=4, zorder=3,
+        label="Interquartile range (25–75%)",
+    )
+    ax.scatter(
+        x, quartiles[0.5],
+        color="white", edgecolor="black", s=35, zorder=4,
+        label="Median",
+    )
+    ax.legend()
+    
+    fig.colorbar(
+        plt.cm.ScalarMappable(norm=norm, cmap=cmap),
+        ax=ax,
+    label="Median nightly price (USD)",
+    )
+
+    ax.set(
+        xticks=range(1, len(order) + 1),
+        xticklabels=[
+            f"{borough}\n(${len(values):,}$)"
+            for borough, values in zip(order, prices)
+        ],
+        title="Nightly prices by borough (up to 99th percentile)",
+        xlabel="Borough",
+        ylabel="Nightly price (USD)",
+        ylim=(0, upper * 1.05),
+    )
+    save_figure(fig, report_dir / "median_price_by_borough.png")
 
 def room_type_prices(frame, report_dir):
     """Compare nightly prices across room types without letting extreme tails dominate."""
@@ -90,7 +130,7 @@ def room_type_prices(frame, report_dir):
     groups = [clipped.loc[clipped["room_type"] == room, "price"] for room in order]
 
     fig, ax = plt.subplots(figsize=(9, 5))
-    ax.boxplot(groups, label=groups, showfliers=False)
+    ax.boxplot(groups, tick_labels=order, showfliers=False)
     ax.set_title("Nightly price by room type")
     ax.set_xlabel("Room type")
     ax.set_ylabel("Nightly price (USD)")
@@ -122,7 +162,7 @@ def neighbourhood_prices(frame, report_dir, min_listings=100):
         return
 
     fig, ax = plt.subplots(figsize=(9, 6))
-    bars = ax.barh(summary.index, summary["median"])
+    bars = ax.barh(summary.index, summary["median"], color="cadetblue")
     ax.set_title(
         f"Highest median nightly prices by neighbourhood\n"
         f"(minimum {min_listings} listings)"
@@ -133,7 +173,7 @@ def neighbourhood_prices(frame, report_dir, min_listings=100):
         ax.text(
             bar.get_width(),
             bar.get_y() + bar.get_height() / 2,
-            f"  n={count:,}",
+            f"${count:,}$",
             va="center",
             fontsize=8,
         )
@@ -146,30 +186,16 @@ def predicted_vs_actual(holdout, report_dir):
     predicted = holdout["prediction"].to_numpy()
 
     fig, ax = plt.subplots(figsize=(6, 6))
-    ax.scatter(actual, predicted, s=12, alpha=0.35)
+    ax.scatter(actual, predicted, s=12, alpha=0.35, color="cadetblue")
     min_limit = min(actual.min(), predicted.min())
     max_limit = max(actual.max(), predicted.max())
-    ax.plot([min_limit, max_limit], [min_limit, max_limit], linestyle="--", linewidth=1.5)
+    ax.plot([min_limit, max_limit], [min_limit, max_limit], linestyle="--", linewidth=1.5, color="black")
     ax.set_xscale("symlog")
     ax.set_yscale("symlog")
     ax.set_title("Predicted vs actual nightly price")
     ax.set_xlabel("Actual nightly price (USD)")
     ax.set_ylabel("Predicted nightly price (USD)")
     save_figure(fig, report_dir / "predicted_vs_actual.png")
-
-
-def dollar_residuals(holdout, report_dir):
-    """Plot dollar residuals against predicted price."""
-    predicted = holdout["prediction"].to_numpy()
-    residual = holdout["price"].to_numpy() - predicted
-
-    fig, ax = plt.subplots(figsize=(8, 5))
-    ax.scatter(predicted, residual, s=12, alpha=0.35)
-    ax.axhline(0, linestyle="--", linewidth=1.5)
-    ax.set_title("Test-set residuals")
-    ax.set_xlabel("Predicted nightly price (USD)")
-    ax.set_ylabel("Actual - predicted (USD)")
-    save_figure(fig, report_dir / "residuals.png")
 
 
 def log_residual_distribution(holdout, report_dir):
@@ -179,11 +205,10 @@ def log_residual_distribution(holdout, report_dir):
     residual = np.log1p(actual) - np.log1p(predicted)
 
     fig, ax = plt.subplots(figsize=(8, 5))
-    ax.hist(residual, bins=50)
-    ax.axvline(0, linestyle="--", linewidth=1.5)
+    ax.axvline(0, linestyle="--", linewidth=1.5, color="black")
+    ax.hist(residual, bins=50, color="cadetblue")
     ax.set_title("Distribution of log-price prediction errors")
     ax.set_xlabel("log(1 + actual) - log(1 + prediction)")
-    ax.set_ylabel("Test listings")
     save_figure(fig, report_dir / "log_residual_distribution.png")
 
 
@@ -231,7 +256,6 @@ def generate_figures(data_path=DEFAULT_DATA, holdout_path=DEFAULT_HOLDOUT,
     room_type_prices(frame, report_dir)
     neighbourhood_prices(frame, report_dir, min_neighbourhood_listings)
     predicted_vs_actual(holdout, report_dir)
-    dollar_residuals(holdout, report_dir)
     log_residual_distribution(holdout, report_dir)
 
 
