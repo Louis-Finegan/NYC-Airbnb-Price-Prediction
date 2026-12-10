@@ -27,7 +27,7 @@ Generated with `python analyse.py`:
 | Figure | Purpose |
 | --- | --- |
 | `price_distribution.png` | Distribution of nightly prices, displayed through the 99th percentile |
-| `median_price_by_borough.png` | Median nightly price and listing count for each borough |
+| `median_price_by_borough.png` | Nightly-price distributions by borough, with medians, 25th–75th percentile ranges and listing counts |
 | `price_by_room_type.png` | Price distributions across room types |
 | `neighbourhood_median_prices.png` | Highest median-price neighbourhoods subject to a minimum sample size |
 
@@ -38,18 +38,9 @@ These plots describe the dataset rather than model performance.
 | Figure | Purpose |
 | --- | --- |
 | `predicted_vs_actual.png` | Compares model predictions with observed test prices |
-| `residuals.png` | Dollar error, defined as actual minus predicted price, against predicted price |
 | `log_residual_distribution.png` | Distribution of relative prediction error on the log-price scale |
 
-A point above zero in the residual plot means the model underpredicted the listing. A point below zero means it overpredicted the listing.
-
-For the log-price residual,
-
-```text
-log(1 + actual) - log(1 + prediction)
-```
-
-zero indicates an exact prediction, positive values indicate underprediction and negative values indicate overprediction.
+For the log-price residual, zero indicates an exact prediction, positive values indicate underprediction and negative values indicate overprediction.
 
 ## Regenerating the reports
 
@@ -61,3 +52,4 @@ python analyse.py
 ```
 
 `train.py` recreates the numerical model results and holdout predictions. `analyse.py` then recreates the figures from those saved outputs without retraining the model.
+

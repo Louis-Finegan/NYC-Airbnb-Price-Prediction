@@ -1,185 +1,158 @@
 # NYC Airbnb Price Prediction
 
-A Python machine-learning project that predicts nightly Airbnb listing prices in New York City using data from [Inside Airbnb](https://insideairbnb.com/).
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-Regression-F7931E?logo=scikitlearn&logoColor=white)
+[![Data](https://img.shields.io/badge/Data-Inside%20Airbnb-008489)](https://insideairbnb.com/)
 
-The project covers data download and preparation, feature engineering, model comparison, holdout evaluation, reproducible analysis figures and prediction for new listings.
+A reproducible machine learning project that predicts **advertised nightly Airbnb prices in New York City** from listing, location and host characteristics.
 
-## Setup
+Using data from [Inside Airbnb](https://insideairbnb.com/), the project covers data preparation, feature engineering, model comparison, holdout evaluation, diagnostic figures and prediction for new listings. The workflow compares random forests with histogram gradient boosting, then evaluates the selected model on listings from hosts excluded from model development.
 
-Requires Python 3.11 or later.
+- [Quick start](#quick-start)
+- [Features and models](#features-and-models)
+- [Evaluation](#evaluation)
+- [Figures](#analysis-and-figures)
+- [Prediction](#predict-new-listings)
+- [Project structure](#project-structure)
 
-From the project directory:
+## Technical highlights
+
+- **Host-separated evaluation:** listings from the same host stay within one partition, preventing overlap between training, validation and test hosts.
+- **Training-time preprocessing:** missing values are retained during cleaning and handled within the fitted model pipeline.
+- **Shared feature engineering:** training and prediction use the same deterministic transformations.
+- **Reproducible outputs:** saved metrics, predictions, split assignments, software versions and a data hash document the model evaluation.
+
+## Quick start
+
+Requires **Python 3.11 or later**. Run the following commands from the project directory:
 
 ```bash
+# Install dependencies
 python -m pip install -r requirements.txt
-```
 
-The exact core package versions used for the included model evaluation are recorded in `requirements-tested.txt`. Retrain the model after changing the scikit-learn version.
-
-## Run the project
-
-From a fresh copy of the repository:
-
-```bash
+# Download, extract and prepare the data
 python download.py
 python read.py --overwrite
 python clean.py
+
+# Compare models and evaluate the selected pipeline
 python train.py
+
+# Generate analysis figures and run prediction
 python analyse.py
 python predict.py
 ```
 
-The workflow is:
+Downloaded datasets, processed data and trained model files are generated locally and excluded from version control.
 
-```text
-Inside Airbnb
-    ↓
-download.py
-    ↓
-read.py
-    ↓
-clean.py
-    ↓
-train.py
-    ├── models/airbnb_price_model.pkl
-    └── reports/*.json / *.csv
-             ↓
-         analyse.py
-             ↓
-       reports/*.png
-
-predict.py
-    ↓
-predictions for new listings
-```
-
-Downloaded and processed datasets, along with trained model files, are generated locally and excluded from version control.
-
-## Project files
-
-| File | Purpose |
-| --- | --- |
-| `download.py` | Downloads listing data and supporting files from Inside Airbnb |
-| `read.py` | Extracts the compressed CSV files |
-| `clean.py` | Selects valid listings and model inputs while preserving missing values for training-time preprocessing |
-| `features.py` | Defines deterministic feature engineering shared by training and prediction |
-| `train.py` | Compares candidate models, selects the best validation model, evaluates it on a reserved test set and saves the trained pipeline |
-| `analyse.py` | Generates reproducible data and model-diagnostic figures from saved outputs |
-| `predict.py` | Uses the saved model to predict nightly prices for new listings |
-| `reports/` | Stores metrics, predictions, split assignments and figures |
-| `tests/test_workflow.py` | Checks data handling, grouped splitting, feature generation and prediction behaviour |
+The exact core package versions used for the included evaluation are recorded in `requirements-tested.txt`. Retrain the model after changing the scikit-learn version.
 
 ## Features and models
 
-The models use listing characteristics including location, property and room type, guest capacity, amenities, reviews and host information.
+The original feature set includes location, property and room type, guest capacity, amenities, reviews and host information. Feature engineering adds:
 
-The engineered feature set adds quantities such as:
-
-- distance to selected NYC landmarks;
-- capacity ratios such as guests per bedroom;
-- amenity indicators and amenity count;
-- bathroom counts recovered from text;
-- host and review age features;
-- availability and review-frequency features.
-
-Missing values are preserved during cleaning and handled inside the model pipeline so preprocessing statistics are learned only from the training data.
+| Feature group | Engineered inputs |
+| --- | --- |
+| Location | Distances to selected NYC landmarks |
+| Capacity | Ratios such as guests per bedroom |
+| Amenities | Individual amenity indicators and total amenity count |
+| Bathrooms | Bathroom counts recovered from text |
+| Host and review history | Host and review age features |
+| Availability and activity | Availability and review-frequency features |
 
 The project compares:
 
-- a random forest using the original feature set;
-- a random forest using engineered features;
-- histogram gradient boosting variants using engineered features.
+| Model | Feature set |
+| --- | --- |
+| Random forest | Original features |
+| Random forest | Engineered features |
+| Histogram gradient boosting variants | Engineered features |
 
-Where applicable, the target is modelled on a `log(1 + price)` scale and transformed back to USD automatically when predictions are produced.
+Missing-value preprocessing is fitted within the model pipeline so its statistics are learned from the training data. Where applicable, models use a `log(1 + price)` target transformation; the saved pipeline automatically converts predictions back to **USD per night**.
 
 ## Evaluation
 
-Listings are separated into training, validation and test partitions by `host_id`. This prevents listings belonging to the same host from appearing in multiple partitions.
+Evaluation is designed to measure performance on listings from **previously unseen hosts**:
 
-Candidate models are selected using validation mean absolute error in dollars. The selected model is then refitted on the combined training and validation data and evaluated once on the reserved test set.
+1. Split listings into training, validation and test partitions by `host_id`.
+2. Compare candidate models using **validation mean absolute error in dollars**.
+3. Refit the selected model on the combined training and validation data.
+4. Evaluate it once on the reserved test set.
 
-The numerical model record is stored in:
+Performance is reported in both dollar and log-price space:
 
-```text
-reports/metrics.json
-```
+| Metric | Interpretation |
+| --- | --- |
+| **MAE** | Average absolute prediction error; used for model selection in dollar space |
+| **RMSE** | Prediction error with greater weight given to large misses |
+| **$R^2$** | Performance relative to a constant mean-price predictor |
 
-It contains the selected model, validation scores, test scores, split information, software versions and data hash.
+### Results and reproducibility
 
-Additional machine-readable outputs are:
+The numerical results are recorded in [`reports/metrics.json`](reports/metrics.json), alongside the selected model, validation and test scores, split information, software versions and data hash.
 
-- `reports/validation_scores.csv`
-- `reports/test_scores.csv`
-- `reports/holdout_predictions.csv`
-- `reports/split_assignments.csv`
+| Output | Contents |
+| --- | --- |
+| `reports/validation_scores.csv` | Candidate-model validation scores |
+| `reports/test_scores.csv` | Reserved test-set scores |
+| `reports/holdout_predictions.csv` | Actual and predicted prices for holdout listings |
+| `reports/split_assignments.csv` | Training, validation and test assignments |
 
-Performance is reported using:
+## Analysis and figures
 
-- **MAE** — average absolute prediction error;
-- **RMSE** — error measure that gives more weight to large misses;
-- **$R^2$** — performance relative to a constant mean-price predictor.
-
-Metrics are calculated in both dollar and log-price space.
-
-## Generate figures
-
-The figures are produced separately from training:
+Generate the figures independently of model training:
 
 ```bash
 python analyse.py
 ```
 
-The script reads:
+The script reads `data/processed/clean_New_York_listings.csv` and `reports/holdout_predictions.csv` without retraining the model.
 
-- `data/processed/clean_New_York_listings.csv`;
-- `reports/holdout_predictions.csv`.
+| Dataset analysis | Model diagnostics |
+| --- | --- |
+| Nightly-price distribution | Predicted versus actual nightly price |
+| Median nightly price by borough | Dollar residuals |
+| Price distribution by room type | Distribution of log-price prediction errors |
+| Highest median-price neighbourhoods above a minimum listing count | |
 
-It does **not** retrain the model.
-
-The generated figures include:
-
-### Dataset figures
-
-- nightly-price distribution;
-- median nightly price by borough;
-- price distribution by room type;
-- highest median-price neighbourhoods above a minimum listing-count threshold.
-
-### Model diagnostics
-
-- predicted versus actual nightly price;
-- dollar residuals;
-- distribution of log-price prediction errors.
-
-By default, neighbourhood charts require at least 100 listings per neighbourhood. This can be changed with:
+Neighbourhood charts require **at least 100 listings** per neighbourhood by default. Change the threshold with:
 
 ```bash
 python analyse.py --min-neighbourhood-listings 200
 ```
 
-The price-distribution and room-type figures limit their display to the central 99% of prices so a small number of extremely expensive listings do not dominate the axes. No rows are removed from model training or evaluation because of this plotting choice.
+The price-distribution and room-type figures display the central **99% of prices** to keep their axes readable. This display limit does not remove any rows from model training or evaluation.
 
 ## Predict new listings
 
-After training, supply a CSV containing listing fields in the same format as the source data:
+After training, provide a CSV containing listing fields in the same format as the source data:
 
 ```bash
 python predict.py --input my_listings.csv --output predictions.csv
 ```
 
-Predictions are returned in USD per night. Any target transformation used during training is reversed automatically by the saved pipeline.
+Predictions are returned in **USD per night**, with any target transformation reversed automatically by the saved pipeline.
 
-## Run the checks
+## Project structure
 
-Install the development dependencies:
+| File or directory | Purpose |
+| --- | --- |
+| `download.py` | Download listing data and supporting files from Inside Airbnb |
+| `read.py` | Extract compressed CSV files |
+| `clean.py` | Select valid listings and model inputs while preserving missing values |
+| `features.py` | Define deterministic feature engineering shared by training and prediction |
+| `train.py` | Compare models, select by validation performance, evaluate on the test set and save the pipeline |
+| `analyse.py` | Generate reproducible dataset and model-diagnostic figures |
+| `predict.py` | Predict nightly prices for new listings using the saved pipeline |
+| `reports/` | Store metrics, predictions, split assignments and figures |
+| `tests/test_workflow.py` | Check data handling, grouped splitting, feature generation and prediction behaviour |
+
+## Testing
+
+Install the development dependencies and run the test suite:
 
 ```bash
 python -m pip install -r requirements-dev.txt
-```
-
-Then run:
-
-```bash
 python -m pytest -q
 ```
 
@@ -187,4 +160,4 @@ python -m pytest -q
 
 Data is provided by [Inside Airbnb](https://insideairbnb.com/).
 
-This project estimates advertised nightly listing prices for educational and portfolio purposes. Predictions do not represent realised booking revenue or property valuations.
+This project estimates **advertised nightly listing prices** for educational and portfolio purposes. Predictions do not represent realised booking revenue or property valuations.
