@@ -157,3 +157,47 @@ def test_extraction_can_skip_or_overwrite(tmp_path):
     assert extracted.read_text() == "old"
     extract_data(source, target, overwrite=True)
     assert extracted.read_bytes() == b"id,price\n1,100\n"
+
+
+
+def test_analysis_script_writes_expected_figures(tmp_path):
+    import analyse
+
+    data_dir = tmp_path / "data" / "processed"
+    report_dir = tmp_path / "reports"
+    data_dir.mkdir(parents=True)
+    report_dir.mkdir(parents=True)
+
+    frame = pd.DataFrame({
+        "price": [80, 120, 150, 200, 250, 300] * 30,
+        "neighbourhood_group_cleansed": ["Brooklyn", "Manhattan", "Queens"] * 60,
+        "neighbourhood_cleansed": ["Bushwick", "Midtown", "Astoria"] * 60,
+        "room_type": ["Private room", "Entire home/apt"] * 90,
+    })
+    holdout = pd.DataFrame({
+        "price": [100, 150, 250, 400],
+        "prediction": [110, 140, 230, 450],
+    })
+
+    data_path = data_dir / "clean_New_York_listings.csv"
+    holdout_path = report_dir / "holdout_predictions.csv"
+    frame.to_csv(data_path, index=False)
+    holdout.to_csv(holdout_path, index=False)
+
+    analyse.generate_figures(
+        data_path=data_path,
+        holdout_path=holdout_path,
+        report_dir=report_dir,
+        min_neighbourhood_listings=1,
+    )
+
+    expected = {
+        "price_distribution.png",
+        "median_price_by_borough.png",
+        "price_by_room_type.png",
+        "neighbourhood_median_prices.png",
+        "predicted_vs_actual.png",
+        "residuals.png",
+        "log_residual_distribution.png",
+    }
+    assert expected.issubset({path.name for path in report_dir.glob("*.png")})

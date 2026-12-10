@@ -1,35 +1,55 @@
 # Model Evaluation Reports
 
-This directory contains evaluation outputs from the Airbnb price prediction project. Numerical results depend on the dataset and model configuration used for each run.
+This directory contains the outputs produced by `train.py` and `analyse.py`.
 
-## Files
+## Numerical outputs from training
 
 | File | Contents |
 | --- | --- |
-| `metrics.json` | Selected model, evaluation metrics, dataset split information and software versions |
-| `validation_scores.csv` | Validation results for the candidate models |
-| `test_scores.csv` | Test results for the baseline and selected model |
-| `holdout_predictions.csv` | Observed prices, predictions and residuals for test listings |
-| `split_assignments.csv` | Training, validation and test assignments |
-| `predicted_vs_actual.png` | Comparison of predicted and observed prices |
-| `residuals.png` | Prediction error diagnostics |
+| `metrics.json` | Selected model, validation and test metrics, split information, software versions and dataset hash |
+| `validation_scores.csv` | Validation performance for each candidate model |
+| `test_scores.csv` | Reserved test-set results for the baseline and selected model |
+| `holdout_predictions.csv` | Actual prices, predictions and residuals for test listings |
+| `split_assignments.csv` | Train, validation and test assignment for each listing |
 
-## Evaluation approach
+The numerical files are generated with:
 
-Data is split by host so that each host appears in only one partition. Model selection uses validation mean absolute error in dollars. The selected model and baseline are then evaluated on the same reserved test listings.
+```bash
+python train.py
+```
 
-## Interpreting the results
+The test set is not used to select the model.
 
-- **MAE** measures the average absolute prediction error.
-- **RMSE** gives greater weight to large errors.
-- **$R^2$** compares prediction errors with a constant prediction based on the evaluation set’s mean price.
+## Dataset figures
 
-Dollar metrics describe errors in nightly prices. Log-price metrics describe errors on a compressed price scale, reducing the influence of very expensive listings.
+Generated with `python analyse.py`:
 
-Read the metrics alongside the diagnostic plots to understand where predictions are less reliable.
+| Figure | Purpose |
+| --- | --- |
+| `price_distribution.png` | Distribution of nightly prices, displayed through the 99th percentile |
+| `median_price_by_borough.png` | Nightly-price distributions by borough, with medians, 25th–75th percentile ranges and listing counts |
+| `price_by_room_type.png` | Price distributions across room types |
+| `neighbourhood_median_prices.png` | Highest median-price neighbourhoods subject to a minimum sample size |
 
-## Regenerating reports
+These plots describe the dataset rather than model performance.
 
-Run `python train.py` after preparing the data to regenerate the numerical reports. Run the notebook to reproduce the diagnostic figures.
+## Model-diagnostic figures
 
-When updating the analysis, regenerate the related outputs together so they describe the same experiment.
+| Figure | Purpose |
+| --- | --- |
+| `predicted_vs_actual.png` | Compares model predictions with observed test prices |
+| `log_residual_distribution.png` | Distribution of relative prediction error on the log-price scale |
+
+For the log-price residual, zero indicates an exact prediction, positive values indicate underprediction and negative values indicate overprediction.
+
+## Regenerating the reports
+
+After preparing the data:
+
+```bash
+python train.py
+python analyse.py
+```
+
+`train.py` recreates the numerical model results and holdout predictions. `analyse.py` then recreates the figures from those saved outputs without retraining the model.
+
